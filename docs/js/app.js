@@ -209,18 +209,18 @@
       { x: [x[0], x[x.length - 1]], y: [mean, mean], name: 'Full-record mean', mode: 'lines',
         line: { color: '#111', width: 1.2, dash: 'dashdot' }, hoverinfo: 'skip' }
     ];
-    // linear fit of the low-pass series over the last 5 years (as in the paper)
+    // linear fits of the low-pass series over the last 10 and 5 years (as in the paper)
     const tEnd = d.ty[d.ty.length - 1];
-    const n0 = d.ty.findIndex(v => v >= tEnd - 5 - 1e-9);
-    const xs = [], ys = [];
-    for (let i = n0; i < d.ty.length; i++) { xs.push(d.ty[i]); ys.push(t.lp[i]); }
-    const f = linfit(xs, ys);
-    if (f) {
+    [[10, '#ff7f0e'], [5, '#1565c0']].forEach(([yrs, col]) => {
+      const n0 = d.ty.findIndex(v => v >= tEnd - yrs - 1e-9);
+      const xs = [], ys = [];
+      for (let i = n0; i < d.ty.length; i++) { xs.push(d.ty[i]); ys.push(t.lp[i]); }
+      const f = linfit(xs, ys);
+      if (!f) return;
       traces.push({ x: [x[n0], x[x.length - 1]], y: [f.m * xs[0] + f.b, f.m * xs[xs.length - 1] + f.b],
-        name: `Linear fit, last 5 years (${fmt(f.m, 2, ' m/yr')})`, mode: 'lines',
-        line: { color: trendColor(f.m) === 'rgb(255,255,255)' ? '#888' : (f.m < 0 ? '#d7191c' : '#1a9641'), width: 3, dash: 'dash' },
-        hoverinfo: 'skip' });
-    }
+        name: `Linear fit, last ${yrs} years (${fmt(f.m, 2, ' m/yr')})`, mode: 'lines',
+        line: { color: col, width: 3, dash: 'dash' }, hoverinfo: 'skip' });
+    });
     const layout = JSON.parse(JSON.stringify(BASE_LAYOUT));
     layout.yaxis.title = { text: 'Beach width (m)', standoff: 6 };
     openChart(`${b.name} · transect ${t.n} of ${d.transects.length}`,
