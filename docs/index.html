@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LIFE II · Beach width change in the Balearic Islands (2000–2026)</title>
+  <meta name="description" content="Interactive viewer of satellite-derived beach width at 16 beaches of the Balearic Islands, 2000–2026.">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%231565c0%22/%3E%3C/svg%3E">
+</head>
+<body>
+  <aside id="sidebar">
+    <header>
+      <h1>Beach width change in the Balearic Islands</h1>
+      <p class="sub">Satellite-derived shorelines, 2000–2026 · LIFE II</p>
+      <button id="toggle-sidebar" class="icon-btn" title="Hide panel" aria-label="Hide panel">&#x2039;</button>
+    </header>
+
+    <nav class="beach-nav">
+      <label for="beach-select">Go to beach</label>
+      <select id="beach-select"><option value="">Balearic Islands (overview)</option></select>
+    </nav>
+
+    <section id="beach-info" class="card hidden"></section>
+
+    <section class="about">
+      <h2>About this study</h2>
+      <p>Beach width was measured every month from January 2000 to October 2026 at
+        <strong>16 sandy beaches</strong> of Mallorca, Menorca, Ibiza and Formentera, using shorelines extracted
+        with <a href="https://github.com/kvos/CoastSat" target="_blank" rel="noopener">CoastSat</a> from all
+        available Landsat 5, 7, 8, 9 and Sentinel-2 images.</p>
+      <p>Each beach is described by shore-normal <strong>transects</strong> about 30&nbsp;m apart (1065 in total).
+        Beach width is the distance from a fixed landward <em>back line</em> (promenade, seawall or dune foot) to
+        the shoreline. Shorelines outside a 50&nbsp;m buffer around a reference shoreline were discarded, and the
+        monthly series were deseasonalised and low-pass filtered (2-year cut-off).</p>
+      <h3>Main results</h3>
+      <ul>
+        <li>69&nbsp;% of the transects retreated over the last 10 years and 68&nbsp;% over the last 5 years
+          (median trends of −0.17 and −0.34&nbsp;m/yr).</li>
+        <li>Over the last 5 years beaches were on average 2.7&nbsp;% narrower than their 2000–2026 mean;
+          17&nbsp;% of the transects lost more than 10&nbsp;% of their width.</li>
+        <li>At 36&nbsp;% of the transects the recent 10-year trend is more negative than practically any earlier
+          10-year trend since 2000.</li>
+        <li>Rising sea level is reflected in the shoreline at only some beaches (Son Bou, Alcúdia, Ses Salines,
+          Can Pere Antoni); interannual storm energy does not explain the changes.</li>
+      </ul>
+      <h3>How to use</h3>
+      <ul>
+        <li>Click a beach (circle) or choose it in the list to zoom in.</li>
+        <li>Transects are coloured by their <strong>beach width trend over the last 5 years</strong>
+          (2021–2026). Click one to see its monthly beach width.</li>
+        <li>Click a wave node (blue diamond) to see the extreme wave events and their cumulative wave energy
+          (CWE).</li>
+      </ul>
+      <h3>Data</h3>
+      <p class="small">Shorelines: CoastSat (Vos et al., 2019), USGS Landsat and Copernicus Sentinel-2.
+        Waves: Copernicus Marine Service, Mediterranean Sea wave reanalysis (MEDSEA_MULTIYEAR_WAV_006_012).
+        Orthophotos: PNOA © Instituto Geográfico Nacional (CC BY 4.0).</p>
+      <p class="small">Agulles, M. et al. (in preparation). IMEDEA (CSIC-UIB).
+        <a href="https://github.com/magulles/Life_II" target="_blank" rel="noopener">Source code and data</a>.</p>
+    </section>
+  </aside>
+
+  <main id="map-wrap">
+    <button id="show-sidebar" class="icon-btn hidden" title="Show panel" aria-label="Show panel">&#x203A;</button>
+    <div id="map"></div>
+    <div id="legend" class="map-legend"></div>
+    <section id="chart-panel" class="hidden" aria-live="polite">
+      <div class="chart-head">
+        <h2 id="chart-title"></h2>
+        <button id="close-chart" class="icon-btn" title="Close" aria-label="Close">&times;</button>
+      </div>
+      <p id="chart-sub" class="small"></p>
+      <div id="chart"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js" charset="utf-8"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
