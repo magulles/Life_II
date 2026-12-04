@@ -312,19 +312,44 @@
     Plotly.purge(el);
     el.innerHTML = '';
     if (!c) { el.innerHTML = '<p class="small" style="padding:20px">Not enough data for this period.</p>'; return; }
-    const k = kSLA(), x = c.months.map(m => m + '-15');
+    const k = kSLA();
     const sig = t.ss[k] === -1 ? 'significant negative' : t.ss[k] === 1 ? 'significant positive' : 'not significant';
+    // anomalies relative to the mean of the chosen period (months with width data), so that the
+    // background (full record, raw monthly) and the selected series share the same zero
+    const mean = a => { const v = a.filter(x => x !== null && isFinite(x)); return v.reduce((p, q) => p + q, 0) / v.length; };
+    const mw = mean(c.w), ms = mean(c.s.filter((_, i) => c.w[i] !== null));
+    const xAll = d.months.map(m => m + '-15'), x = c.months.map(m => m + '-15');
+    const wRaw = t.des.map(v => v === null ? null : v - mw);
+    const sRaw = d.sla.map(v => v === null ? null : (v - ms) * 100);
+    const wSel = c.w.map(v => v === null ? null : v - mw);
+    const sSel = c.s.map(v => (v - ms) * 100);
     const traces = [
-      { x, y: c.zw, name: 'Beach width', mode: 'lines', line: { color: '#111', width: 2 }, connectgaps: false,
-        customdata: c.w, hovertemplate: 'Width %{customdata:.1f} m (%{y:.2f} σ)<extra></extra>' },
-      { x, y: c.zs, name: 'Sea-level anomaly', mode: 'lines', line: { color: '#1565c0', width: 2 },
-        customdata: c.s.map(v => v * 100), hovertemplate: 'SLA %{customdata:.1f} cm (%{y:.2f} σ)<extra></extra>' }
+      { x: xAll, y: wRaw, name: 'Width, full record, raw', mode: 'lines', line: { color: 'rgba(17,17,17,0.22)', width: 1 },
+        connectgaps: false, hovertemplate: 'Width raw %{y:.1f} m<extra></extra>' },
+      { x: xAll, y: sRaw, name: 'SLA, full record, raw', yaxis: 'y2', mode: 'lines',
+        line: { color: 'rgba(21,101,192,0.28)', width: 1 }, hovertemplate: 'SLA raw %{y:.1f} cm<extra></extra>' },
+      { x, y: wSel, name: `Width, ${SLA_FIL[SF]}`, mode: 'lines', line: { color: '#111', width: 2.2 },
+        connectgaps: false, hovertemplate: 'Width %{y:.1f} m<extra></extra>' },
+      { x, y: sSel, name: `SLA, ${SLA_FIL[SF]}`, yaxis: 'y2', mode: 'lines', line: { color: '#1565c0', width: 2.2 },
+        hovertemplate: 'SLA %{y:.1f} cm<extra></extra>' }
     ];
+    // symmetric ranges so that both zero lines coincide
+    const absmax = a => Math.max(...a.filter(v => v !== null && isFinite(v)).map(Math.abs));
+    const rw = 1.05 * absmax(wRaw), rs = 1.05 * absmax(sRaw);
     const layout = JSON.parse(JSON.stringify(BASE_LAYOUT));
-    layout.yaxis.title = { text: 'Standardised anomaly (σ)', standoff: 6 };
-    layout.yaxis.zeroline = true; layout.yaxis.zerolinecolor = '#9aa5ad';
+    layout.margin.r = 60;
+    layout.yaxis.title = { text: 'Beach width anomaly (m)', standoff: 6 };
+    layout.yaxis.range = [-rw, rw]; layout.yaxis.zeroline = true; layout.yaxis.zerolinecolor = '#9aa5ad';
+    layout.yaxis2 = { title: { text: 'Sea-level anomaly (cm)', standoff: 6, font: { color: '#1565c0' } },
+      overlaying: 'y', side: 'right', range: [-rs, rs], showgrid: false, zeroline: false,
+      tickfont: { color: '#1565c0' }, linecolor: '#9aa5ad' };
+    if (c.months[0] > d.months[0]) {          // shade the period used for the correlation
+      layout.shapes = [{ type: 'rect', xref: 'x', yref: 'paper', x0: x[0], x1: x[x.length - 1], y0: 0, y1: 1,
+        fillcolor: 'rgba(106,27,154,0.05)', line: { width: 0 }, layer: 'below' }];
+    }
     layout.annotations = [{ xref: 'paper', yref: 'paper', x: 1, y: 1.13, xanchor: 'right', showarrow: false,
-      text: `${SLA_WIN[SW]}, ${SLA_FIL[SF]} · r = ${fmt(t.sr[k], 2)}, p = ${t.sp[k] !== null ? t.sp[k].toFixed(3) : '–'} (${sig})`,
+      text: `${SLA_WIN[SW]} (${c.months[0].slice(0, 4)}–2026), ${SLA_FIL[SF]} · r = ${fmt(t.sr[k], 2)}, ` +
+        `p = ${t.sp[k] !== null ? t.sp[k].toFixed(3) : '–'} (${sig})`,
       font: { size: 12, color: t.ss[k] === -1 ? C_SLA : '#1f2933' } }];
     Plotly.newPlot(el, traces, layout, PLOT_CFG);
   }
