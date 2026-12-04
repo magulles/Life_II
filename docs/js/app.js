@@ -241,6 +241,92 @@
     };
   }
 
+  // ------------------------------------------------------------------ width vs sea level (same procedure as the paper)
+  // 4th-order Butterworth low-pass (1, 2, 5 yr; monthly data), zero phase as scipy.signal.filtfilt (odd padding, 12)
+  const BW = {"1": {"b": [0.0025764344253226203, 0.010305737701290481, 0.015458606551935723, 0.010305737701290481, 0.0025764344253226203], "a": [1.0, -2.6386277438912478, 2.769309786151488, -1.339280761265205, 0.2498216698101263], "zi": [0.9974235655746808, -1.6515099160178668, 1.1023412635816956, -0.24724523538480456]}, "2": {"b": [0.00021313872697507864, 0.0008525549079003145, 0.0012788323618504718, 0.0008525549079003145, 0.00021313872697507864], "a": [1.0, -3.3168079106244175, 4.174245550076573, -2.3574027805622575, 0.5033753607417041], "zi": [0.9997868612728604, -2.3178736042589123, 1.855093113455124, -0.5031622220146463]}, "5": {"b": [6.578543204706616e-06, 2.6314172818826465e-05, 3.94712592282397e-05, 2.6314172818826465e-05, 6.578543204706616e-06], "a": [1.0, -3.726414498672261, 5.216048195246091, -3.250018257412984, 0.7604898175304292], "zi": [0.999993421457257, -2.7264473913895433, 2.4895613325997275, -0.7604832389875755]}};
+  const FILT_YR = [0, 1, 2, 5], WIN_YR = [null, 20, 15, 10];
+  function lfilter(b, a, x, zi) {
+    const n = b.length - 1, z = zi.slice(), y = new Array(x.length);
+    for (let k = 0; k < x.length; k++) {
+      const yk = b[0] * x[k] + z[0];
+      for (let i = 0; i < n - 1; i++) z[i] = b[i + 1] * x[k] + z[i + 1] - a[i + 1] * yk;
+      z[n - 1] = b[n] * x[k] - a[n] * yk;
+      y[k] = yk;
+    }
+    return y;
+  }
+  function filtfilt(P, x) {
+    const { b, a, zi } = BW[P], pl = 12, N = x.length;
+    if (N <= pl) return null;
+    const ext = [];
+    for (let i = pl; i >= 1; i--) ext.push(2 * x[0] - x[i]);
+    for (let i = 0; i < N; i++) ext.push(x[i]);
+    for (let i = N - 2; i >= N - 1 - pl; i--) ext.push(2 * x[N - 1] - x[i]);
+    let y = lfilter(b, a, ext, zi.map(v => v * ext[0])).reverse();
+    y = lfilter(b, a, y, zi.map(v => v * y[0])).reverse();
+    return y.slice(pl, pl + N);
+  }
+  function interpGaps(y) {                       // linear interpolation; null if < 24 data or a gap > 12 months
+    const idx = []; y.forEach((v, i) => { if (v !== null && isFinite(v)) idx.push(i); });
+    if (idx.length < 24) return null;
+    for (let k = 1; k < idx.length; k++) if (idx[k] - idx[k - 1] - 1 > 12) return null;
+    if (idx[0] > 12 || y.length - 1 - idx[idx.length - 1] > 12) return null;
+    return y.map((v, i) => {
+      if (v !== null && isFinite(v)) return v;
+      if (i < idx[0]) return y[idx[0]];
+      if (i > idx[idx.length - 1]) return y[idx[idx.length - 1]];
+      let k = 1; while (idx[k] < i) k++;
+      const i0 = idx[k - 1], i1 = idx[k];
+      return y[i0] + (y[i1] - y[i0]) * (i - i0) / (i1 - i0);
+    });
+  }
+  function slaCompare(d, t) {
+    let i0 = 0;
+    if (WIN_YR[SW]) i0 = Math.max(0, d.months.length - WIN_YR[SW] * 12);
+    if (d.regen_from) i0 = Math.max(i0, d.months.findIndex(m => m >= d.regen_from));
+    const months = d.months.slice(i0), w = t.des.slice(i0), s = d.sla.slice(i0);
+    const wi = interpGaps(w), si = interpGaps(s);
+    if (!wi || !si) return null;
+    const P = FILT_YR[SF];
+    const wf = P ? filtfilt(P, wi) : wi, sf = P ? filtfilt(P, si) : si;
+    if (!wf || !sf) return null;
+    const v = w.map(x => x !== null && isFinite(x));
+    const W = wf.filter((_, i) => v[i]), S = sf.filter((_, i) => v[i]);
+    const mean = a => a.reduce((p, c) => p + c, 0) / a.length;
+    const mw = mean(W), ms = mean(S);
+    let sxy = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < W.length; i++) { sxy += (W[i] - mw) * (S[i] - ms); sxx += (W[i] - mw) ** 2; syy += (S[i] - ms) ** 2; }
+    const sdw = Math.sqrt(sxx / W.length), sds = Math.sqrt(syy / S.length);
+    return {
+      r: sxy / Math.sqrt(sxx * syy), months,
+      zw: wf.map((x, i) => v[i] ? (x - mw) / sdw : null), zs: sf.map(x => (x - ms) / sds),
+      w: wf.map((x, i) => v[i] ? x : null), s: sf
+    };
+  }
+  window.__slaCompare = slaCompare;              // used by the offline test
+
+  function drawSlaPlot(b, d, t) {
+    const el = document.getElementById('chart2');
+    const c = slaCompare(d, t);
+    if (!c) { Plotly.purge(el); el.innerHTML = '<p class="small" style="padding:20px">Not enough data for this period.</p>'; return; }
+    el.innerHTML = '';
+    const k = kSLA(), x = c.months.map(m => m + '-15');
+    const sig = t.ss[k] === -1 ? 'significant negative' : t.ss[k] === 1 ? 'significant positive' : 'not significant';
+    const traces = [
+      { x, y: c.zw, name: 'Beach width', mode: 'lines', line: { color: '#111', width: 2 }, connectgaps: false,
+        customdata: c.w, hovertemplate: 'Width %{customdata:.1f} m (%{y:.2f} σ)<extra></extra>' },
+      { x, y: c.zs, name: 'Sea-level anomaly', mode: 'lines', line: { color: '#1565c0', width: 2 },
+        customdata: c.s.map(v => v * 100), hovertemplate: 'SLA %{customdata:.1f} cm (%{y:.2f} σ)<extra></extra>' }
+    ];
+    const layout = JSON.parse(JSON.stringify(BASE_LAYOUT));
+    layout.yaxis.title = { text: 'Standardised anomaly (σ)', standoff: 6 };
+    layout.yaxis.zeroline = true; layout.yaxis.zerolinecolor = '#9aa5ad';
+    layout.annotations = [{ xref: 'paper', yref: 'paper', x: 1, y: 1.13, xanchor: 'right', showarrow: false,
+      text: `${SLA_WIN[SW]}, ${SLA_FIL[SF]} · r = ${fmt(t.sr[k], 2)}, p = ${t.sp[k] !== null ? t.sp[k].toFixed(3) : '–'} (${sig})`,
+      font: { size: 12, color: t.ss[k] === -1 ? C_SLA : '#1f2933' } }];
+    Plotly.react(el, traces, layout, PLOT_CFG);
+  }
+
   // ------------------------------------------------------------------ charts
   const PLOT_CFG = { responsive: true, displaylogo: false,
     modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d', 'toggleSpikelines'] };
@@ -310,6 +396,8 @@
         (t.ss[kSLA()] === -1 ? ' · <strong style="color:' + C_SLA + '">significant negative</strong>' :
           t.ss[kSLA()] === 1 ? ' · significant positive' : ' · not significant') : ''));
     Plotly.react('chart', traces, layout, PLOT_CFG);
+    document.getElementById('chart-panel').classList.add('two');
+    drawSlaPlot(b, d, t);
   }
 
   function showNode(n) {
@@ -333,6 +421,7 @@
     layout.yaxis.title = { text: 'CWE (GJ/m)', standoff: 6 };
     layout.yaxis.rangemode = 'tozero';
     layout.bargap = 0;
+    document.getElementById('chart-panel').classList.remove('two');
     openChart(`Extreme wave events · node of ${names}`,
       `Wave node ${n.lat.toFixed(3)}° N, ${n.lon.toFixed(3)}° E · depth ${fmtPlain(n.depth_m, 0, ' m')} · ` +
       `${n.n_events} events with wave power above the local 99.5th percentile (${fmtPlain(n.threshold_kW_m, 1, ' kW/m')}), ` +
