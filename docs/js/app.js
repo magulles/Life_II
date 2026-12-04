@@ -308,8 +308,10 @@
   function drawSlaPlot(b, d, t) {
     const el = document.getElementById('chart2');
     const c = slaCompare(d, t);
-    if (!c) { Plotly.purge(el); el.innerHTML = '<p class="small" style="padding:20px">Not enough data for this period.</p>'; return; }
+    // purge before touching the DOM: clearing innerHTML of a live Plotly div leaves it unable to redraw
+    Plotly.purge(el);
     el.innerHTML = '';
+    if (!c) { el.innerHTML = '<p class="small" style="padding:20px">Not enough data for this period.</p>'; return; }
     const k = kSLA(), x = c.months.map(m => m + '-15');
     const sig = t.ss[k] === -1 ? 'significant negative' : t.ss[k] === 1 ? 'significant positive' : 'not significant';
     const traces = [
@@ -324,7 +326,7 @@
     layout.annotations = [{ xref: 'paper', yref: 'paper', x: 1, y: 1.13, xanchor: 'right', showarrow: false,
       text: `${SLA_WIN[SW]}, ${SLA_FIL[SF]} · r = ${fmt(t.sr[k], 2)}, p = ${t.sp[k] !== null ? t.sp[k].toFixed(3) : '–'} (${sig})`,
       font: { size: 12, color: t.ss[k] === -1 ? C_SLA : '#1f2933' } }];
-    Plotly.react(el, traces, layout, PLOT_CFG);
+    Plotly.newPlot(el, traces, layout, PLOT_CFG);
   }
 
   // ------------------------------------------------------------------ charts
