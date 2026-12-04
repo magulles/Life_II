@@ -197,7 +197,7 @@
       <table>
         <tr><td>Island</td><td>${b.island}</td></tr>
         <tr><td>Type</td><td>${b.type === 'natural' ? 'Natural (dunes)' : 'Urban (promenade, buildings)'}</td></tr>
-        ${b.nourished ? `<tr><td>Nourished</td><td>${b.nourished}</td></tr>` : ''}
+        ${b.nourished ? `<tr><td>Nourished</td><td>${b.nourished}${b.nourished === '2002' ? ' †' : ''}</td></tr>` : ''}
         <tr><td>Transects</td><td>${b.n_transects}</td></tr>
         <tr><td>Width 2000–2026 (median of transects)</td><td>${fmtPlain(b.width_m, 1, ' m')}</td></tr>
         <tr><td>Median trend, last 5 yr</td><td>${fmt(b.trend5_median, 2, ' m/yr')}</td></tr>
@@ -208,6 +208,7 @@
         <tr><td>Transects correlated with sea level<br><span class="small">${slaTxt()}${currentData && currentData.sla_from[SW] > (2026 - [26, 19, 14, 9][SW]) ? `, from ${currentData.sla_from[SW]}` : ''}</span></td>
           <td>${currentData ? fmtPlain(pctSig(currentData), 0, ' %') : '…'}</td></tr>
       </table>
+      ${b.nourished === '2002' ? `<p class="small" style="margin:6px 0 0">† The 2002 nourishment adds a step to the width at the beginning of the record, unrelated to sea level: correlations over the full record or the last 20 years should be read with caution.</p>` : ''}
       <p class="small" style="margin:8px 0 0">Click a transect to see its time series.
         <a href="#" id="back-overview">Back to all beaches</a></p>`;
     document.getElementById('back-overview').onclick = e => { e.preventDefault(); showOverview(); };

@@ -193,7 +193,6 @@ def main(rp, res, out):
         bj = {'id': ib, 'name': NAMES[ib], 'months': months,
               'sla_from': [int(sla_w[w].loc[ib, 'desde'].iloc[0]) for w in WINS],   # first year of each window
               'sla': [None if not np.isfinite(v) else round(float(v), 5) for v in np.ravel(R['sla_des'])],  # m
-              'regen_from': '2010-01' if ib in (1, 4, 5) else None,          # SLA analysis start (nourished)
               'ty': [round(float(v), 5) for v in (tm - tm[0]) / 365.2425],   # years since first month (trend fits)
               'backline': [ll(p[:, 0], p[:, 1]) for p in split_line(lb)],
               'coastline': [ll(p[:, 0], p[:, 1]) for p in split_line(lc)],
