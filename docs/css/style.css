@@ -82,3 +82,13 @@ a { color: var(--accent); }
   #chart-panel { height: 300px; }
   .map-legend { display: none; }
 }
+
+.layer-ctl { padding: 10px 12px; }
+.ctl-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 6px; background: #fff; }
+.seg button { flex: 1; border: 0; background: transparent; padding: 6px 4px; font-size: 12.5px; cursor: pointer; color: var(--ink); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+.chk { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; margin-top: 4px; cursor: pointer; }
+.chk input { margin-top: 2px; }
+.swatch-sla { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #6a1b9a; border: 1.5px solid #fff; outline: 1px solid #6a1b9a; vertical-align: -1px; }

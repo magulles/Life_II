@@ -22,6 +22,14 @@
       <select id="beach-select"><option value="">Balearic Islands (overview)</option></select>
     </nav>
 
+    <section class="layer-ctl card">
+      <div class="ctl-label">Colour transects by</div>
+      <div class="seg" id="seg-var"><button data-v="trend" class="on">Trend (m/yr)</button><button data-v="change">Width change (%)</button></div>
+      <div class="seg" id="seg-per"><button data-v="5" class="on">Last 5 years</button><button data-v="10">Last 10 years</button></div>
+      <label class="chk"><input type="checkbox" id="chk-sla" checked>
+        <span><span class="swatch-sla"></span> Mark transects with a significant negative correlation with sea level</span></label>
+    </section>
+
     <section id="beach-info" class="card hidden"></section>
 
     <section class="about">
@@ -48,8 +56,11 @@
       <h3>How to use</h3>
       <ul>
         <li>Click a beach (circle) or choose it in the list to zoom in.</li>
-        <li>Transects are coloured by their <strong>beach width trend over the last 5 years</strong>
-          (2021–2026). Click one to see its monthly beach width.</li>
+        <li>Transects are coloured by their <strong>beach width trend</strong> (m/yr) or by their
+          <strong>width change</strong> (% of the 2000–2026 mean width) over the last 5 or 10 years; choose
+          above. Click a transect to see its monthly beach width.</li>
+        <li>Purple dots mark the transects where beach width is significantly and negatively correlated with
+          sea level (2-year low-pass series, full record; from 2010 at the beaches nourished in 2002).</li>
         <li>Click a wave node (blue diamond) to see the extreme wave events and their cumulative wave energy
           (CWE).</li>
       </ul>

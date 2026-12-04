@@ -3,8 +3,16 @@
 (function () {
   'use strict';
 
-  const TREND_MAX = 1.5;                       // m/yr, limits of the colour scale
-  const C_NEG = [215, 25, 28], C_MID = [255, 255, 255], C_POS = [26, 150, 65];
+  // colour layers for the transects: variable x period
+  const C_MID = [255, 255, 255];
+  const LAYERS = {
+    trend: { max: 1.5, neg: [215, 25, 28], pos: [26, 150, 65], unit: ' m/yr', d: 2,
+             label: 'Beach width trend', key: { 5: 't5', 10: 't10' }, bkey: { 5: 'trend5_median', 10: 'trend10_median' } },
+    change: { max: 20, neg: [230, 97, 1], pos: [33, 102, 172], unit: ' %', d: 1,
+              label: 'Width change vs 2000–2026 mean', key: { 5: 'a5', 10: 'a10' }, bkey: { 5: 'change5_pct', 10: 'change10_pct' } }
+  };
+  const C_SLA = '#6a1b9a';                     // marker of transects correlated with sea level
+  let VAR = 'trend', PER = 5, SHOW_SLA = true;
   const OVERVIEW = { center: [39.45, 2.85], zoom: 8 };
 
   // ------------------------------------------------------------------ map and base layers
@@ -27,18 +35,24 @@
   const overviewLayer = L.layerGroup().addTo(map);
   const nodeLayer = L.layerGroup().addTo(map);
   const beachLayer = L.layerGroup().addTo(map);
+  const slaLayer = L.layerGroup();
+  let overviewMarkers = [], transectLines = [];
 
   let BEACHES = [], NODES = [], current = null, selectedLine = null;
   const cache = {};
 
   // ------------------------------------------------------------------ helpers
-  function trendColor(v) {
+  function colorFor(v, lay = LAYERS[VAR]) {
     if (v === null || v === undefined || !isFinite(v)) return '#9e9e9e';
-    const t = Math.max(-1, Math.min(1, v / TREND_MAX));
-    const a = t < 0 ? C_NEG : C_POS, f = Math.abs(t);
+    const t = Math.max(-1, Math.min(1, v / lay.max));
+    const a = t < 0 ? lay.neg : lay.pos, f = Math.abs(t);
     const c = C_MID.map((m, i) => Math.round(m + (a[i] - m) * f));
     return `rgb(${c[0]},${c[1]},${c[2]})`;
   }
+  const tVal = t => t[LAYERS[VAR].key[PER]];
+  const bVal = b => b[LAYERS[VAR].bkey[PER]];
+  const isSig = t => t.r !== null && t.p !== null && t.r < 0 && t.p < 0.05;
+  const periodTxt = () => PER === 5 ? 'last 5 years (2021–2026)' : 'last 10 years (2016–2026)';
   const fmt = (v, d = 2, unit = '') =>
     (v === null || v === undefined || !isFinite(v)) ? '–' :
       `${v > 0 ? '+' : (v < 0 ? '−' : '')}${Math.abs(v).toFixed(d)}${unit}`;
@@ -53,12 +67,13 @@
 
   // ------------------------------------------------------------------ legend
   function drawLegend() {
-    const stops = [];
-    for (let i = 0; i <= 10; i++) stops.push(trendColor(-TREND_MAX + i * 2 * TREND_MAX / 10));
+    const lay = LAYERS[VAR], stops = [];
+    for (let i = 0; i <= 10; i++) stops.push(colorFor(-lay.max + i * 2 * lay.max / 10));
     document.getElementById('legend').innerHTML = `
-      <strong>Beach width trend, last 5 years</strong>
+      <strong>${lay.label}</strong><div class="small" style="margin:0">${periodTxt()}</div>
       <div class="bar" style="background:linear-gradient(to right, ${stops.join(',')})"></div>
-      <div class="ticks"><span>≤ −${TREND_MAX}</span><span>0</span><span>≥ +${TREND_MAX} m/yr</span></div>
+      <div class="ticks"><span>≤ −${lay.max}</span><span>0</span><span>≥ +${lay.max}${lay.unit}</span></div>
+      ${SHOW_SLA ? `<div class="row"><span class="swatch-sla"></span>Significant negative correlation with sea level</div>` : ''}
       <div class="row"><span class="swatch-line" style="border-color:#111"></span>Back line (width = 0)</div>
       <div class="row"><span class="swatch-line" style="border-color:#00bcd4;border-top-style:dashed"></span>Reference shoreline</div>
       <div class="row"><span class="swatch-node"></span>&nbsp;Wave node (click for storms)</div>`;
@@ -67,10 +82,12 @@
   // ------------------------------------------------------------------ overview
   function drawOverview() {
     overviewLayer.clearLayers();
+    overviewMarkers = [];
     BEACHES.forEach(b => {
       const m = L.circleMarker(b.centre, {
-        radius: 8, color: '#222', weight: 1.5, fillColor: trendColor(b.trend5_median), fillOpacity: 0.95
+        radius: 8, color: '#222', weight: 1.5, fillColor: colorFor(bVal(b)), fillOpacity: 0.95
       }).addTo(overviewLayer);
+      m._beach = b; overviewMarkers.push(m);
       m.bindTooltip(`${b.id}. ${b.name}`, { permanent: true, direction: 'right', offset: [8, 0], className: 'beach-label' });
       m.on('click', () => openBeach(b.id));
     });
@@ -91,7 +108,7 @@
 
   function showOverview() {
     current = null;
-    beachLayer.clearLayers();
+    beachLayer.clearLayers(); slaLayer.clearLayers(); map.removeLayer(slaLayer); transectLines = [];
     overviewLayer.addTo(map);
     document.getElementById('beach-info').classList.add('hidden');
     document.getElementById('beach-select').value = '';
@@ -107,7 +124,7 @@
     document.getElementById('beach-select').value = String(b.id);
     history.replaceState(null, '', `#beach=${b.id}`);
     map.removeLayer(overviewLayer);
-    beachLayer.clearLayers();
+    beachLayer.clearLayers(); slaLayer.clearLayers(); transectLines = [];
     closeChart();
     map.flyToBounds(L.latLngBounds(b.bounds).pad(0.25), { duration: 1.2 });
     showBeachInfo(b);
@@ -120,16 +137,24 @@
     d.coastline.forEach(p => L.polyline(p, { color: '#00bcd4', weight: 2, dashArray: '6 5', interactive: false }).addTo(beachLayer));
 
     d.transects.forEach(t => {
-      const line = L.polyline(t.c, { color: trendColor(t.t5), weight: 5, opacity: 1, lineCap: 'butt' }).addTo(beachLayer);
+      const line = L.polyline(t.c, { color: colorFor(tVal(t)), weight: 5, opacity: 1, lineCap: 'butt' }).addTo(beachLayer);
       // wider invisible line: easier to click
       const hit = L.polyline(t.c, { color: '#000', weight: 16, opacity: 0 }).addTo(beachLayer);
-      const tip = `Transect ${t.n} · 5-yr trend ${fmt(t.t5, 2, ' m/yr')}`;
+      const tip = () => `Transect ${t.n} · ${LAYERS[VAR].label.toLowerCase()}, last ${PER} yr: ` +
+        `${fmt(tVal(t), LAYERS[VAR].d, LAYERS[VAR].unit)}` + (isSig(t) ? `<br>Correlated with sea level (r = ${fmt(t.r, 2)})` : '');
       [line, hit].forEach(l => {
         l.bindTooltip(tip, { sticky: true, className: 'tr-tip' });
         l.on('click', () => { selectTransect(line); showTransect(b, d, t); });
       });
-      t._line = line;
+      line._t = t; transectLines.push(line);
+      if (isSig(t)) {
+        L.circleMarker(t.c[1], { radius: 5, color: '#fff', weight: 1.5, fillColor: C_SLA, fillOpacity: 1 })
+          .bindTooltip(tip, { className: 'tr-tip' })
+          .on('click', () => { selectTransect(line); showTransect(b, d, t); })
+          .addTo(slaLayer);
+      }
     });
+    if (SHOW_SLA) slaLayer.addTo(map);
     // label first and last transects
     [d.transects[0], d.transects[d.transects.length - 1]].forEach(t => {
       L.marker(t.c[1], { icon: L.divIcon({ className: '', html: `<span class="beach-label" style="display:inline-block">${t.n}</span>`, iconSize: [26, 16], iconAnchor: [13, 8] }), interactive: false }).addTo(beachLayer);
@@ -137,8 +162,7 @@
   }
 
   function selectTransect(line) {
-    if (selectedLine) selectedLine.setStyle({ weight: 5, color: selectedLine._baseColor || selectedLine.options.color });
-    line._baseColor = line._baseColor || line.options.color;
+    if (selectedLine) selectedLine.setStyle({ weight: 5 });
     line.setStyle({ weight: 9 });
     line.bringToFront();
     selectedLine = line;
@@ -159,10 +183,31 @@
         <tr><td>Median trend, last 10 yr</td><td>${fmt(b.trend10_median, 2, ' m/yr')}</td></tr>
         <tr><td>Transects retreating (5 yr)</td><td>${fmtPlain(b.pct_retreat5, 0, ' %')}</td></tr>
         <tr><td>Width change, last 5 yr vs mean</td><td>${fmt(b.change5_pct, 1, ' %')}</td></tr>
+        <tr><td>Width change, last 10 yr vs mean</td><td>${fmt(b.change10_pct, 1, ' %')}</td></tr>
+        <tr><td>Transects correlated with sea level${b.sla_from > 2000 ? ` (from ${b.sla_from})` : ''}</td><td>${fmtPlain(b.pct_sla_sig, 0, ' %')}</td></tr>
       </table>
       <p class="small" style="margin:8px 0 0">Click a transect to see its time series.
         <a href="#" id="back-overview">Back to all beaches</a></p>`;
     document.getElementById('back-overview').onclick = e => { e.preventDefault(); showOverview(); };
+  }
+
+  function restyle() {
+    transectLines.forEach(l => { const c = colorFor(tVal(l._t)); l._baseColor = c; l.setStyle({ color: c }); });
+    overviewMarkers.forEach(m => m.setStyle({ fillColor: colorFor(bVal(m._beach)) }));
+    drawLegend();
+  }
+  function setupControls() {
+    document.querySelectorAll('#seg-var button, #seg-per button').forEach(btn => btn.onclick = () => {
+      const grp = btn.parentElement;
+      grp.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+      if (grp.id === 'seg-var') VAR = btn.dataset.v; else PER = +btn.dataset.v;
+      restyle();
+    });
+    document.getElementById('chk-sla').onchange = e => {
+      SHOW_SLA = e.target.checked;
+      if (SHOW_SLA && current) slaLayer.addTo(map); else map.removeLayer(slaLayer);
+      drawLegend();
+    };
   }
 
   // ------------------------------------------------------------------ charts
@@ -225,7 +270,9 @@
     layout.yaxis.title = { text: 'Beach width (m)', standoff: 6 };
     openChart(`${b.name} · transect ${t.n} of ${d.transects.length}`,
       `Mean width ${fmtPlain(t.w, 1, ' m')} · trend last 5 yr ${fmt(t.t5, 2, ' m/yr')} · last 10 yr ${fmt(t.t10, 2, ' m/yr')}` +
-      ` · width last 5 yr vs mean ${fmt(t.a5, 1, ' %')}`);
+      ` · width vs mean: last 5 yr ${fmt(t.a5, 1, ' %')}, last 10 yr ${fmt(t.a10, 1, ' %')}` +
+      (t.r !== null ? `<br>Correlation with sea level (2-yr filter, ${b.sla_from}–2026): r = ${fmt(t.r, 2)}, ` +
+        `p = ${t.p !== null ? t.p.toFixed(3) : '–'}${isSig(t) ? ' · <strong style="color:' + C_SLA + '">significant negative</strong>' : ''}` : ''));
     Plotly.react('chart', traces, layout, PLOT_CFG);
   }
 
@@ -270,7 +317,7 @@
     BEACHES = b; NODES = n;
     const sel = document.getElementById('beach-select');
     BEACHES.forEach(x => sel.insertAdjacentHTML('beforeend', `<option value="${x.id}">${x.id}. ${x.name} (${x.island})</option>`));
-    drawLegend(); drawOverview(); drawNodes();
+    setupControls(); drawLegend(); drawOverview(); drawNodes();
     const m = location.hash.match(/beach=(\d+)/);
     if (m) openBeach(m[1]);
     if (window.innerWidth < 760) { side.classList.add('collapsed'); showBtn.classList.remove('hidden'); }

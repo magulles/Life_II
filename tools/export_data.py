@@ -6,7 +6,7 @@ Export the LIFE II beach-width results to the light JSON files used by the web v
   RES_PLAYAS_NEW : data/res_playas_new (infoplayas.mat, res_no_ciclo_estacional_v7/, transectos/,
                    lineas_costa_auxiliares/)
   RESULTADOS     : resultados_claude/resultados (resultados_por_transecto.csv, tipo_playa.csv,
-                   oleaje_16playas/, extremos_16playas/)
+                   oleaje_16playas/, extremos_16playas/, sla_ventanas/v_todo/sla_por_transecto.csv)
   OUT_DIR        : docs/data
 
 Outputs
@@ -113,6 +113,7 @@ def main(rp, res, out):
     prof = pd.read_csv(os.path.join(res, 'oleaje_16playas', 'profundidad_nodos.csv')).set_index('id_playa')
     resumen = pd.read_csv(os.path.join(res, 'extremos_16playas', 'resumen_extremos.csv')).set_index('id_playa')
     eventos = pd.read_csv(os.path.join(res, 'extremos_16playas', 'eventos_todas_playas.csv'))
+    sla = pd.read_csv(os.path.join(res, 'sla_ventanas', 'v_todo', 'sla_por_transecto.csv'))
     aux = os.path.join(rp, 'lineas_costa_auxiliares')
     tdir = os.path.join(rp, 'transectos')
 
@@ -150,6 +151,7 @@ def main(rp, res, out):
         tm = R['tm'].ravel()
         months = [datetime.fromordinal(int(d) - 366).strftime('%Y-%m') for d in tm]
         t_b = tr[tr.id_playa == ib].set_index('transecto')
+        s_b = sla[sla.id_playa == ib].set_index('transecto')
 
         transects = []
         for k in range(len(xt)):
@@ -162,6 +164,11 @@ def main(rp, res, out):
                 't10': r1(row.tend10_m_ano) if row is not None else None,
                 'w': r1(row.ancho_medio_m) if row is not None else None,
                 'a5': r1(row.deficit5_pct_vs_serie) if row is not None else None,
+                'a10': r1(row.deficit10_pct_vs_serie) if row is not None else None,
+                # width-SLA correlation, 2-yr low-pass, full record (from 2010 at nourished beaches)
+                'r': r1(s_b.loc[n, 'r_lp2']) if n in s_b.index else None,
+                'p': (round(float(s_b.loc[n, 'p_lp2']), 3) if n in s_b.index and np.isfinite(s_b.loc[n, 'p_lp2'])
+                      else None),
                 'des': series(W[k]),
                 'lp': series(lowpass(W[k].copy())),
             })
@@ -185,6 +192,9 @@ def main(rp, res, out):
             'trend5_median': r1(v5.median()), 'trend10_median': r1(t_b.tend10_m_ano.dropna().median()),
             'pct_retreat5': r1(100 * (v5 < 0).mean()),
             'change5_pct': r1(t_b.deficit5_pct_vs_serie.dropna().median()),
+            'change10_pct': r1(t_b.deficit10_pct_vs_serie.dropna().median()),
+            'pct_sla_sig': r1(100 * ((s_b.r_lp2 < 0) & (s_b.p_lp2 < 0.05)).sum() / s_b.r_lp2.notna().sum()),
+            'sla_from': int(s_b.desde.iloc[0]),
             'node': node_of_beach.get(ib)})
         print(f'{ib:2d} {NAMES[ib]:22s} {len(xt):4d} transects, {len(months)} months')
     with open(os.path.join(out, 'beaches.json'), 'w') as f:
