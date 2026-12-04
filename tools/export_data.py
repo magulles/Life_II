@@ -114,6 +114,10 @@ def main(rp, res, out):
     resumen = pd.read_csv(os.path.join(res, 'extremos_16playas', 'resumen_extremos.csv')).set_index('id_playa')
     eventos = pd.read_csv(os.path.join(res, 'extremos_16playas', 'eventos_todas_playas.csv'))
     sla = pd.read_csv(os.path.join(res, 'sla_ventanas', 'v_todo', 'sla_por_transecto.csv'))
+    # all windows x filters (order: window-major) for the selectable sea-level layer
+    WINS, FILS = ['v_todo', 'v_20', 'v_15', 'v_10'], ['raw', 'lp1', 'lp2', 'lp5']
+    sla_w = {w: pd.read_csv(os.path.join(res, 'sla_ventanas', w, 'sla_por_transecto.csv')).set_index(['id_playa', 'transecto'])
+             for w in WINS}
     aux = os.path.join(rp, 'lineas_costa_auxiliares')
     tdir = os.path.join(rp, 'transectos')
 
@@ -169,6 +173,16 @@ def main(rp, res, out):
                 'r': r1(s_b.loc[n, 'r_lp2']) if n in s_b.index else None,
                 'p': (round(float(s_b.loc[n, 'p_lp2']), 3) if n in s_b.index and np.isfinite(s_b.loc[n, 'p_lp2'])
                       else None),
+                # r and p for the 16 window x filter combinations (sla_ventanas figure)
+                'sr': [r1(sla_w[w].loc[(ib, n), 'r_' + f]) if (ib, n) in sla_w[w].index else None
+                       for w in WINS for f in FILS],
+                # significance flag (computed from the unrounded p): -1 significant negative, 1 positive, 0 none
+                'ss': [None if (ib, n) not in sla_w[w].index or not np.isfinite(sla_w[w].loc[(ib, n), 'p_' + f])
+                       else int(np.sign(sla_w[w].loc[(ib, n), 'r_' + f])) * int(sla_w[w].loc[(ib, n), 'p_' + f] < 0.05)
+                       for w in WINS for f in FILS],
+                'sp': [(round(float(sla_w[w].loc[(ib, n), 'p_' + f]), 3)
+                        if (ib, n) in sla_w[w].index and np.isfinite(sla_w[w].loc[(ib, n), 'p_' + f]) else None)
+                       for w in WINS for f in FILS],
                 'des': series(W[k]),
                 'lp': series(lowpass(W[k].copy())),
             })
@@ -177,6 +191,7 @@ def main(rp, res, out):
         ne = ll([allpts[:, 0].max()], [allpts[:, 1].max()])[0]
         cen = ll([allpts[:, 0].mean()], [allpts[:, 1].mean()])[0]
         bj = {'id': ib, 'name': NAMES[ib], 'months': months,
+              'sla_from': [int(sla_w[w].loc[ib, 'desde'].iloc[0]) for w in WINS],   # first year of each window
               'ty': [round(float(v), 5) for v in (tm - tm[0]) / 365.2425],   # years since first month (trend fits)
               'backline': [ll(p[:, 0], p[:, 1]) for p in split_line(lb)],
               'coastline': [ll(p[:, 0], p[:, 1]) for p in split_line(lc)],

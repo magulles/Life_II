@@ -28,6 +28,13 @@
       <div class="seg" id="seg-per"><button data-v="5" class="on">Last 5 years</button><button data-v="10">Last 10 years</button></div>
       <label class="chk"><input type="checkbox" id="chk-sla" checked>
         <span><span class="swatch-sla"></span> Mark transects with a significant negative correlation with sea level</span></label>
+      <div id="sla-opts">
+        <div class="ctl-label" style="margin-top:6px">Correlation period</div>
+        <div class="seg" id="seg-win"><button data-v="0" class="on">Full</button><button data-v="1">20 yr</button><button data-v="2">15 yr</button><button data-v="3">10 yr</button></div>
+        <div class="ctl-label">Low-pass filter</div>
+        <div class="seg" id="seg-fil"><button data-v="0">Raw</button><button data-v="1">1 yr</button><button data-v="2" class="on">2 yr</button><button data-v="3">5 yr</button></div>
+        <p class="small" style="margin:2px 0 0">Default (full record, 2-yr filter) is the one used in the paper. Beaches nourished in 2002 start in 2010.</p>
+      </div>
     </section>
 
     <section id="beach-info" class="card hidden"></section>
@@ -60,7 +67,8 @@
           <strong>width change</strong> (% of the 2000–2026 mean width) over the last 5 or 10 years; choose
           above. Click a transect to see its monthly beach width.</li>
         <li>Purple dots mark the transects where beach width is significantly and negatively correlated with
-          sea level (2-year low-pass series, full record; from 2010 at the beaches nourished in 2002).</li>
+          sea level (p &lt; 0.05, 2000 phase-randomised surrogates). By default, 2-year low-pass series over the
+          full record (from 2010 at the beaches nourished in 2002); the period and the filter can be changed.</li>
         <li>Click a wave node (blue diamond) to see the extreme wave events and their cumulative wave energy
           (CWE).</li>
       </ul>
