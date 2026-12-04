@@ -337,7 +337,6 @@
     const absmax = a => Math.max(...a.filter(v => v !== null && isFinite(v)).map(Math.abs));
     const rw = 1.05 * absmax(wRaw), rs = 1.05 * absmax(sRaw);
     const layout = JSON.parse(JSON.stringify(BASE_LAYOUT));
-    layout.margin.r = 60;
     layout.yaxis.title = { text: 'Beach width anomaly (m)', standoff: 6 };
     layout.yaxis.range = [-rw, rw]; layout.yaxis.zeroline = true; layout.yaxis.zerolinecolor = '#9aa5ad';
     layout.yaxis2 = { title: { text: 'Sea-level anomaly (cm)', standoff: 6, font: { color: '#1565c0' } },
@@ -347,7 +346,7 @@
       layout.shapes = [{ type: 'rect', xref: 'x', yref: 'paper', x0: x[0], x1: x[x.length - 1], y0: 0, y1: 1,
         fillcolor: 'rgba(106,27,154,0.05)', line: { width: 0 }, layer: 'below' }];
     }
-    layout.annotations = [{ xref: 'paper', yref: 'paper', x: 1, y: 1.13, xanchor: 'right', showarrow: false,
+    layout.annotations = [{ xref: 'paper', yref: 'paper', x: 1, y: 1.0, yanchor: 'bottom', xanchor: 'right', showarrow: false,
       text: `${SLA_WIN[SW]} (${c.months[0].slice(0, 4)}–2026), ${SLA_FIL[SF]} · r = ${fmt(t.sr[k], 2)}, ` +
         `p = ${t.sp[k] !== null ? t.sp[k].toFixed(3) : '–'} (${sig})`,
       font: { size: 12, color: t.ss[k] === -1 ? C_SLA : '#1f2933' } }];
@@ -358,9 +357,9 @@
   const PLOT_CFG = { responsive: true, displaylogo: false,
     modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d', 'toggleSpikelines'] };
   const BASE_LAYOUT = {
-    margin: { l: 52, r: 14, t: 6, b: 34 }, font: { family: 'Inter, Segoe UI, Roboto, sans-serif', size: 12, color: '#1f2933' },
+    margin: { l: 52, r: 60, t: 4, b: 24 }, font: { family: 'Inter, Segoe UI, Roboto, sans-serif', size: 12, color: '#1f2933' },
     paper_bgcolor: '#fff', plot_bgcolor: '#fff', hovermode: 'x unified',
-    legend: { orientation: 'h', y: 1.02, yanchor: 'bottom', x: 0, font: { size: 11.5 } },
+    legend: { orientation: 'h', y: 1.0, yanchor: 'bottom', x: 0, font: { size: 11 } },
     xaxis: { type: 'date', gridcolor: '#eceff1', linecolor: '#9aa5ad', range: ['2000-01-01', '2026-12-31'] },
     yaxis: { gridcolor: '#eceff1', linecolor: '#9aa5ad', zeroline: false }
   };
@@ -387,6 +386,15 @@
     return { m, b: (sy - m * sx) / n };
   }
 
+  function keepVisible(latlng) {          // pan so the clicked transect is not hidden behind the chart panel
+    requestAnimationFrame(() => {
+      const panel = document.getElementById('chart-panel').getBoundingClientRect();
+      const mapBox = document.getElementById('map').getBoundingClientRect();
+      const visH = panel.top - mapBox.top;
+      const pt = map.latLngToContainerPoint(latlng);
+      if (pt.y > visH - 30 || pt.y < 30) map.panBy([0, pt.y - visH / 2], { animate: true });
+    });
+  }
   let lastTransect = null;
   function showTransect(b, d, t) {
     lastTransect = [b, d, t];
@@ -425,6 +433,7 @@
     Plotly.react('chart', traces, layout, PLOT_CFG);
     document.getElementById('chart-panel').classList.add('two');
     drawSlaPlot(b, d, t);
+    keepVisible(t.c[1]);
   }
 
   function showNode(n) {

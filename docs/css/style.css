@@ -61,7 +61,7 @@ a { color: var(--accent); }
 .swatch-node { width: 10px; height: 10px; background: #1565c0; transform: rotate(45deg); border: 1.5px solid #fff; outline: 1px solid #1565c0; }
 
 #chart-panel {
-  position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 950; height: 330px;
+  position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 950; height: min(300px, 36vh);
   background: #fff; border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,.3); padding: 8px 12px 4px;
 }
 .chart-head { display: flex; justify-content: space-between; align-items: center; }
@@ -97,8 +97,8 @@ a { color: var(--accent); }
 #chart-panel { display: flex; flex-direction: column; }
 #chart-panel.hidden { display: none !important; }
 #chart { flex: 1 1 0; min-height: 0; height: auto; }
-#chart-panel.two { height: min(640px, calc(100% - 20px)); }
+#chart-panel.two { height: min(480px, 52vh); }
 #chart2-wrap { display: none; flex: 1 1 0; min-height: 0; flex-direction: column; }
 #chart-panel.two #chart2-wrap { display: flex; }
-.chart2-title { margin: 4px 0 0; font-weight: 600; color: var(--ink); }
+.chart2-title { margin: 0; font-weight: 600; color: var(--ink); }
 #chart2 { flex: 1 1 0; min-height: 0; }
